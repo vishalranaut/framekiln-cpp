@@ -4,6 +4,11 @@ int main() {
   using namespace frame;
   auto r = schedule({{8, {}}, {12, {0}}, {8, {1}}});
   assert(r.bytes == 20 && r.barriers.size() == 1);
+  assert(r.barriers[0].after == 1 && r.barriers[0].before == 2 &&
+         r.barriers[0].block == 0);
+  auto empty = schedule({});
+  assert(empty.bytes == 0 && empty.allocations.empty() &&
+         empty.barriers.empty());
   std::vector<Pass> graph;
   for (unsigned i = 0; i < 100; i++) {
     std::vector<unsigned> needs;
@@ -22,6 +27,16 @@ int main() {
     schedule({{1, {1}}, {1, {0}}});
     assert(false);
   } catch (const std::invalid_argument &) {
+  }
+  auto expectInvalid = [](auto fn) {
+    try {
+      fn();
+      assert(false);
+    } catch (const std::invalid_argument &) {
+    }
   };
+  expectInvalid([] { schedule({{0, {}}}); });
+  expectInvalid([] { schedule({{4, {1}}}); });
+  expectInvalid([] { schedule({{4, {0}}}); });
   return 0;
 }
