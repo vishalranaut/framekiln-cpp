@@ -38,5 +38,17 @@ int main() {
   expectInvalid([] { schedule({{0, {}}}); });
   expectInvalid([] { schedule({{4, {1}}}); });
   expectInvalid([] { schedule({{4, {0}}}); });
+
+  // The writer is pass 2, but it runs first. Both readers must finish
+  // before pass 3 can reuse its block, even with a repeated input.
+  auto fan = schedule({{4, {2}}, {6, {2}}, {16, {}}, {15, {0, 1, 1}}});
+  const auto &alloc = fan.allocations;
+  assert(alloc[2].step == 0);
+  assert(alloc[2].last == std::max(alloc[0].step, alloc[1].step));
+  assert(alloc[3].block == alloc[2].block);
+  assert(fan.barriers.size() == 1);
+  auto barrier = fan.barriers.front();
+  assert(barrier.before == 3 && barrier.block == alloc[2].block);
+  assert(alloc[barrier.after].step == alloc[2].last);
   return 0;
 }
